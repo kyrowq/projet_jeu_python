@@ -7,7 +7,7 @@
 #Items
 
 #   Définir les items
-#   Une liste de tuples: nom, type, valeur, rareté)
+#   Une liste de tuples: (nom, type, valeur, rareté)
 
 
 #Systeme de drop
@@ -31,13 +31,26 @@
 #               Si passer son tour:
 #                   Ne rien faire
 #               Afficher le résultat de l'action
-#       Pour le monstre, tant que l'équipe est en vie:
+#       (((Pour le monstre, tant que l'équipe est en vie:
 #           Si le monstre est en vie:
 #               Choisir aléatoirement un personnage en vie dans l'équipe
 #               Infliger des dégâts au personnage choisi
-#               Afficher le résultat de l'action
+#               Afficher le résultat de l'action)))
 
 
 #Utiliser un item()
 
-#
+#   Si l'inventaire du joueur est vide:
+#       Afficher un message d'erreur
+#       Revenir au choix de l'action
+#   Sinon:
+#       Afficher la liste des items et l'option "Retour"
+#       Demander un choix au joueur
+#       Si "Retour":
+#           Revenir au choix de l'action
+#       Sinon:
+#           Appliquer l'effet de l'item choisi sur le personnage:
+#               Soin: ajouter des HP, sans dépasser les HP max
+#               Attaque: augmenter l'ATK du peronnage
+#               Défense: augmenter la DEF du personnage
+#           Retirer l'item de l'inventaire
