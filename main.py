@@ -1,277 +1,456 @@
-import random
-import sys
+import builtins
+from time import sleep
+import enum
+import pymongo
 import os
+import random
 
-from db_init import db, init_jeu
+from rich.console import Console
+from rich.panel import Panel
+from rich.columns import Columns
+from rich.align import Align
 
-TAILLE_EQUIPE = 3
-NOMBRE_MEILLEURS_SCORES = 5
 
-def decrire_une_option(option):
-#   Si l'option est un personnage
-    if isinstance(option, dict):
-#       Retoruner le nom du personnage, son attaque, sa défense et ses points de vie
-        return (f"{option['name']} - Attaque : {option['attack']} - Défense : {option['defense']} - PV : {option['hp']}")
-#   Retourner l'option
-    return option
+TEAM_SIZE = 3
 
-def afficher_les_options(options):
-#   Pour chaque option de la liste
-    for numero, option in enumerate(options, start=1):
-#       Afficher son numéro et sa description
-        print(f"{numero}. {decrire_une_option(option)}")
+TOP_SCORES_COUNT = 3
 
-def verifier_si_le_choix_est_valide(choix, minimum, maximum):
-#   Si ce n'est pas un digit
-    if not choix.isdigit():
-#       Retourne FAUX
-        return False
-#   Convertir le choix du joueur en entier
-    choix = int(choix)
-#   Si le choix du joueur est inférieur au minimum ou supérieur au maximum
-    if choix < minimum or choix > maximum:
-#       Retourne FAUX
-        return False
-#   Retourne VRAI
-    return True
+# _print = builtins.print
 
-def obtenir_un_choix_valide(options):
-#   Tant que infini
-    while True:
-#       Afficher les options()
-        afficher_les_options(options)
-#       Demander au joueur son choix
-        choix = input("Ton choix : ")
-#       Si le choix est valide()
-        if verifier_si_le_choix_est_valide(choix, 1, len(options)):
-#           Retourner le choix du joueur
-            return int(choix)
-#       Afficher une erreur
-        print("\nChoix invalide, entre un des numéros proposés.")
 
-def lancer_le_programme():
-#   Créer la liste des options du menu
-    options_du_menu = ["Lancer le jeu", "Tableau des scores", "Quitter le jeu"]
-#   Tant que infini
-    while True:
-        effacer_le_terminal()
-#       Mettre dans la variable choix le résultat de Obtenir un choix valide()
-        choix = obtenir_un_choix_valide(options_du_menu)
-#       Executer le choix()
-        executer_le_choix(choix)
+# def print(*args, **kwargs):
+# _print(*args, **kwargs)
+# sleep(0.5)
 
-def executer_le_choix(choix):
-#   Selon le choix
-    if choix == 1:
-#       choix 1: Lancer le jeu()
-        lancer_le_jeu()
-    if choix == 2:
-#       choix 2: Afficher les scores()
-        afficher_les_scores()
-    if choix == 3:
-#       choix 3: Quitter le jeu()
-        quitter_le_jeu()
 
-def lancer_le_jeu():
-    effacer_le_terminal()
-#   Demander au joueur son pseudo()
-    pseudo = demander_au_joueur_son_pseudo()
-#   Composer l'équipe()
-    equipe = composer_equipe()
-#   Initialiser le numéro de la manche à 1
-    numero_manche = 1
-#   Tant que Combattre la manche()
-    while combattre_la_manche(equipe):
-#       Ajouter 1 au numéro de la manche
-        numero_manche += 1
-#   Afficher la fin de partie avec le nombre de manche atteinte
-    print(f"Fin de partie ! Ton équipe a atteint la manche {numero_manche}.")
-#   Enregistrer les scores()
-    enregistrer_le_score(pseudo, numero_manche)
-    attendre_le_joueur()
+# Ouvrir DB
 
-def demander_au_joueur_son_pseudo():
-#   Tant que infini
-    while True:
-#       Demander le pseudo du joueur
-        pseudo = input("Entrer votre pseduo : ").strip()
-#       Si le pseudo n'est pas vide
-        if pseudo != "":
-#           Retourner le pseudo
-            return pseudo
-#       Afficher une erreur
-        print("Le pseudo ne peut pas être vide.")
+# BOUCLE INFINI
+# 	Faire choisir utilisateur
+# 		recuperer un choix valide (message, options, erreur)
+# 			tant que INFINI
+# 				Afficher les options
+# 				demander un choix
+# 				si choix est valid
+# 					renvoyer le choix
+# 				erreur()
+# 			Validite:
+# 				verifier que le choix est un entier
+# 				verifier que le choix est dans un interval
 
-def composer_equipe():
-#   Mettre dans persos disponibles le résultat de Lire les persos()
-    persos_disponibles = lire_les_persos()
-#   Créer une équipe vide
-    equipe = []
-#   Tant que l'équipe n'est pas complète
-    while len(equipe) < TAILLE_EQUIPE:
-        effacer_le_terminal()
-#       Mettre dans choix le résultat de Obtenir un choix valide()
-        choix = obtenir_un_choix_valide(persos_disponibles)
-#       Mettre dans perso choisi le numéro du personnage disponible choisi par le joueur
-        perso_choisi = persos_disponibles[choix - 1]
-#       Ajouter une copie du perso choisi à l'équipe
-        equipe.append(dict(perso_choisi, vivant = True))
-#       Retirer le perso choisi des personnages disponnibles
-        persos_disponibles.remove(perso_choisi)
-#   Retourner l'équipe
-    return equipe
+class Joueur:
+	def __init__(self, name):
+		self.name = name
+		self.manche = 0
+		self.actual_wave = 0
 
-def lire_les_persos():
-#   Lire la collection characters dans la base de données et retourner la liste des persos
-    return list(db.characters.find({}, {"_id": 0}))
+	def to_db_score(self):
+		return {"pseudo": self.name, "manche": self.manche}
 
-def combattre_la_manche(equipe):
-#   Mettre dans monstres le résultat de Créer les monstres de la manche()
-    monstres = creer_les_monstres_de_la_manche()
-#   Tant que Il reste des vivants() du coté de l'équipe et Il reste des vivants() du coté des monstres
-    while il_reste_des_vivants(equipe) and il_reste_des_vivants(monstres):
-#       Jouer le tour d'un camp() l'équipe attaque les monstres
-        jouer_le_tour_d_un_camp(equipe, monstres)
-#       Si Il reste des vivants () du coté des monstres
-        if il_reste_des_vivants(monstres):
-#           Jouer le tour d'un camp() les monstres attaquent l'équipe
-            jouer_le_tour_d_un_camp(monstres, equipe)
-#   Si il reste des vivants() du coté de l'équipe
-    if il_reste_des_vivants(equipe):
-#       Afficher que la manche est réussie
-        print("\nLa manche est réussie !")
-#   Retourner si Il reste des vivants() ou non dans l'équipe
-    return il_reste_des_vivants(equipe)
 
-def creer_les_monstres_de_la_manche():
-#   Mettre dans monstres disponibles le résultat de Lire les monstres()
-    monstres_disponibles = lire_les_monstres()
-#   Tirer 3 monstres au hasard() parmi ceux qui sont disponibles
-    monstres_tires = tirer_3_monstres_au_hasard(monstres_disponibles)
-#   On ajoute l'état "vivant" à chaque monstre
-    return [dict(monstre, vivant = True) for monstre in monstres_tires]
+def afficher_score(joueur):
+	print(f"Score de {joueur.name}: {joueur.manche}")
 
-def lire_les_monstres():
-#   Lire la collection monstres dans la base de données et retourner la liste des monstres
-    return list(db.monsters.find({}, {"_id": 0}))
 
-def tirer_3_monstres_au_hasard(monstres):
-#   Choisir 3 monstres differents au hasard dans la liste et les retourner
-    return random.sample(monstres, 3)
+def creer_joueur(db):
+	nom_joueur = recuperer_nom_valide(db)
 
-def jouer_le_tour_d_un_camp(attaquants, defenseurs):
-#   Pour chaque attaquant vivant
-    for attaquant in lister_les_vivants(attaquants):
-#       Si Il ne reste plus de vivants() défenseurs
-        if not il_reste_des_vivants(defenseurs):
-#           Sortir de la boucle
-            break
-#       Mettre dans cible le résultat de Choisir une cible()
-        cible = choisir_une_cible(defenseurs)
-#       Mettre dans dégats le résultat de Attaquer()
-        degats = attaquer(attaquant, cible)
-#       Afficher le résultat de l'attaque()
-        afficher_le_resultat_de_l_attaque(attaquant, cible, degats)
+	return Joueur(nom_joueur)
 
-def lister_les_vivants(camp):
-#   Créer une liste vide
-    vivants = []
-#   Pour chaque membre du camp
-    for membre in camp:
-#       Si le membre est vivant
-        if membre["vivant"]:
-#           Ajouter le membre à la liste
-            vivants.append(membre)
-#   Retourner la liste
-    return vivants
 
-def il_reste_des_vivants(camp):
-#   Retourner VRAI si la liste des vivants() n'est pas vide, sinon FAUX
-    return len(lister_les_vivants(camp)) > 0
+def recuperer_nom_valide(db):
+	while True:
+		nom = input("Entrez le nom du joueur: ")
+		nom = nom.strip()
+		if est_nom_valide(nom, db):
+			return nom
+		print("Nom invalide ou déjà utilisé, veuillez réessayer.")
 
-def choisir_une_cible(camp_adverse):
-#   Retourner un  membre au hasard dans la liste des vivants() du camp adverse
-    return random.choice(lister_les_vivants(camp_adverse))
 
-def attaquer(attaquant, cible):
-#   Mettre dans dégats le résultat de Calculer les dégats() de l'attaquant à la cible
-    degats = calculer_les_degats(attaquant, cible)
-#   Appliquer les dégats() à la cible
-    appliquer_les_degats(cible, degats)
-#   Retourner les dégats
-    return degats
+def est_nom_valide(nom, db):
+	if len(nom) < 3 or len(nom) > 20:
+		return False
+	if not est_nom_unique(nom, db):
+		return False
+	return True
 
-def calculer_les_degats(attaquant, cible):
-#	Mettre dans dégats l'attaque de l'attaquant moins la défense de la cible
-    degats = attaquant["attack"] - cible["defense"]
-#	Si les dégats sont inférieurs à 1
-    if degats < 1:
-#		Mettre les dégats à 1
-        degats = 1
-#	Retourner les dégats
-    return degats
 
-def appliquer_les_degats(cible, degats):
-#   Retirer les dégats aux points de vie de la cible
-    cible["hp"] -= degats
-#   Si les points de vie de la cible sont égaux à 0 ou moins
-    if cible["hp"] <= 0:
-#       Mettre les points de vie à 0
-        cible["hp"] = 0
-#       Marquer la cible comme morte
-        cible["vivant"] = False
+def est_nom_unique(nom, db):
+	if db["scores"].find_one({"pseudo": nom}):
+		return False
+	return True
 
-def afficher_le_resultat_de_l_attaque(attaquant, cible, degats):
-#   Afficher que l'attaquant attaque la cible et lui inflige les dégats
-    print(f"{attaquant['name']} attaque {cible['name']} et lui inflige "
-          f"{degats} dégats (PV restants : {cible['hp']})")
-#   Si la cible est morte
-    if not cible["vivant"]:
-#       Afficher que la cible est morte
-        print(f"  -> {cible['name']} est mort !")
 
-def enregistrer_le_score(pseudo, manche_atteinte):
-#   Créer un score avec le pseudo du joueur et la manche atteinte
-    score = {"pseudo": pseudo, "manche": manche_atteinte}
-#   Ajouter le score à la collection scores de la base de données
-    db.scores.insert_one(score)
+# 				Creer une equipe
+# 					recuperer perso depuis la DB
+# 					Boucle tant que l'equipe n'est pas complete
+# 						Afficher equipe
+# 						creer la liste des persos dispo (persos, team)
+# 						recuperer un choix valide (persos dispos)
+# 						Ajouter le perso choisi a l'equipe
+def creer_equipe(db):
+	persos_db = recuperer_persos_db(db)
+	equipe = []
+	while not est_equipe_complete(equipe):
+		# afficher_equipe(equipe)
+		persos_dispo = creer_liste_persos_dispo(persos_db, equipe)
+		choix = get_perso_choice(persos_dispo)
+		equipe.append(persos_dispo[choix - 1])
+	return equipe
 
-def afficher_les_scores():
-    effacer_le_terminal()
-#   Mettre dans meilleurs scores le résultat de Lire les meilleurs scores()
-    meilleurs_scores = lire_les_meilleurs_scores()
-#   Si la liste des meilleurs scores est vide
-    if len(meilleurs_scores) == 0:
-#       Afficher qu'il n'y a pas encore de score
-        print("\n Il n'y a pas encore de score.")
-#   Sinon
-    else:
-#       Afficher la liste des scores
-        afficher_la_liste_des_scores(meilleurs_scores)
-    attendre_le_joueur()
 
-def lire_les_meilleurs_scores():
-#   Mettre dans scores le trie de la manche la plus élevée à la moins élevée
-    scores = db.scores.find({}, {"_id": 0}).sort("manche", -1)
-#   Retourner la liste des scores
-    return list(scores.limit(NOMBRE_MEILLEURS_SCORES))
+def creer_liste_persos_dispo(persos_db, equipe):
+	persos_dispo = persos_db.copy()
+	for perso in equipe:
+		if perso in persos_dispo:
+			persos_dispo.remove(perso)
+	return persos_dispo
 
-def afficher_la_liste_des_scores(scores):
-    print("\n===== TABLEAU DES SCORES =====")
-#   Pour chaque score de la liste
-    for rang, score in enumerate(scores, start=1):
-#       Afficher son rang, le nom du joueur et la manche atteinte
-        print(f"{rang}. {score['pseudo']} - manche {score['manche']}")
 
-def quitter_le_jeu():
-    print("\n Merci d'avoir joué, à bientot !")
-    sys.exit()
+def afficher_equipe(equipe):
+	for i in range(TEAM_SIZE):
+		if i < len(equipe):
+			print(f"{i + 1}. {create_perso_message(equipe[i])}")
+		else:
+			print(f"{i + 1}. [Vide]")
 
-def effacer_le_terminal():
-    os.system("cls" if os.name == "nt" else "clear")
 
-def attendre_le_joueur():
-    input("\nAppuie sur Entrée pour continuer...")
+def est_equipe_complete(equipe):
+	return len(equipe) >= TEAM_SIZE
 
-init_jeu()
-lancer_le_programme()
+
+def recuperer_persos_db(db):
+	return list(db["characters"].find())
+
+
+def create_perso_message(perso):
+	return f"{perso['name']} - ATK : {perso['attack']} - HP : {perso['hp']} - DEF : {perso['defense']}"
+
+
+def create_persos_message(persos):
+	message = "Choisissez un perso parmi les suivants:"
+	return message
+
+
+def get_perso_choice(persos):
+	message = create_persos_message(persos)
+	persos_choice = [create_perso_message(perso) for perso in persos]
+	choice = get_valid_choice(message, persos_choice, error_message_choice)
+	return choice
+
+
+def recuperer_monstres_db(db):
+	return list(db["monsters"].find())
+
+
+def est_entite_en_vie(entite):
+	return entite["hp"] > 0
+
+
+def est_equipe_en_vie(equipe):
+	for membre in equipe:
+		if est_entite_en_vie(membre):
+			return True
+	return False
+
+
+def selectionner_monstre_aleatoire(monstres):
+	import random
+	return random.choice(monstres)
+
+
+# lancer vague (equipe, monstre)
+# 	Boucle tant que monstre et equipe sont en vie
+# 		recuperer liste des membres de l'equipe en vie
+# 		equipe attaque monstre
+# 			Pour chaque membre de l'equipe en vie
+# 				attaque monstre
+# 		monstre attaque equipe
+# 			selectionner une cible
+# 			attaquer cible
+# 		afficher les evenements du tour
+# 			Afficher Etat des entites
+# 				Afficher equipe
+# 				Afficher Monstre
+# 			Affiche les evenements
+# 			Afficher Etat des entites
+# 	retourner est equipe en vie ?
+
+def recuperer_membres_en_vie(equipe):
+	membres_en_vie = []
+	for membre in equipe:
+		if est_entite_en_vie(membre):
+			membres_en_vie.append(membre)
+	return membres_en_vie
+
+
+def equipe_attaque_monstre(membres_en_vie, monstre):
+	evenements = []
+	for membre in membres_en_vie:
+		if est_entite_en_vie(monstre):
+			evenements.append({"message": infliger_degats(membre, monstre),
+			                  "team": copy_team(membres_en_vie), "monster": copy_entity(monstre)})
+	return evenements
+
+
+def choose_target_in_team(equipe):
+	return random.choice(equipe)
+
+
+def infliger_degats(atk, defn):
+	degats = max(atk["attack"] - defn["defense"], 1)
+	defn["hp"] = max(defn["hp"] - degats, 0)
+	return f"{atk['name']} inflige {degats} degats a {defn['name']}"
+
+
+def copy_entity(entite):
+	import copy
+	return copy.deepcopy(entite)
+
+
+def copy_team(equipe):
+	return [copy_entity(membre) for membre in equipe]
+
+
+def monstre_attaque_equipe(monstre, equipe):
+	evenements = []
+	if not est_entite_en_vie(monstre):
+		return []
+	membres_en_vie = recuperer_membres_en_vie(equipe)
+	target = choose_target_in_team(membres_en_vie)
+	evenements.append({"message": infliger_degats(monstre, target),
+	                  "monster": copy_entity(monstre), "team": copy_team(equipe)})
+	return evenements
+
+
+def lancer_vague(joueur, equipe, monstre):
+	while est_entite_en_vie(monstre) and est_equipe_en_vie(equipe):
+		# TODO: Affichage RICH
+		evenements = []
+
+		membres_en_vie = recuperer_membres_en_vie(equipe)
+
+		evenements += equipe_attaque_monstre(membres_en_vie, monstre)
+		evenements += monstre_attaque_equipe(monstre, equipe)
+
+		afficher_evenements(joueur, evenements)
+
+		# input("")
+
+	return est_equipe_en_vie(equipe)
+
+
+def creer_titre_tour(player):
+	Title = f"Tour de {player.name} - Vague {player.actual_wave}"
+	en_tete = Panel(
+		Align.center(Title, style=f"bold blue"),
+		border_style="blue"
+	)
+	return en_tete
+
+
+def creer_text_equipe(equipe):
+	return "\n".join([f"{membre['name']} - HP: {membre['hp']}" for membre in equipe])
+
+
+def creer_team_panel(equipe):
+	text_equipe = creer_text_equipe(equipe)
+	col_team = Panel(text_equipe, title="🟢 Equipe",
+	                 border_style="green", expand=True)
+	return col_team
+
+
+def creer_text_monstre(monstre):
+	return f"{monstre['name']} - HP: {monstre['hp']}"
+
+
+def creer_monstre_panel(monstre):
+	text_monstre = creer_text_monstre(monstre)
+	col_monstre = Panel(text_monstre, title="🔴 Monstre",
+	                    border_style="red", expand=True)
+	return col_monstre
+
+
+console = Console()
+
+
+def creer_infos_panel(evenement):
+	message = evenement["message"]
+	panel = Panel(message, title="Infos", border_style="yellow", expand=True)
+	return panel
+
+
+def afficher_evenements(player, evenements):
+	titre_tour = creer_titre_tour(player)
+	for evenement in evenements:
+		clear_console()
+
+		team = creer_team_panel(evenement["team"])
+		monster = creer_monstre_panel(evenement["monster"])
+		infos = creer_infos_panel(evenement)
+		console.print(titre_tour)
+		console.print(Columns([team, infos, monster]))
+
+		sleep(2)
+
+
+def lancer_combat_a_mort(db, joueur, equipe):
+	monstres = recuperer_monstres_db(db)
+	joueur.actual_wave = 1
+	while est_equipe_en_vie(equipe):
+		monstre = selectionner_monstre_aleatoire(monstres)
+		victoire = lancer_vague(joueur, equipe, monstre)
+		if victoire:
+			joueur.actual_wave += 1
+	return joueur.actual_wave
+
+
+def enregistrer_score(db, score):
+	db.scores.insert_one(score)
+
+
+def lancer_jeu(db):
+	joueur = creer_joueur(db)
+
+	while True:
+		equipe = creer_equipe(db)
+		manches = lancer_combat_a_mort(db, joueur, equipe)
+		joueur.manche = manches
+		afficher_score(joueur)
+		afficher_leaderboard_joueur(db, joueur.to_db_score())
+		if not replay():
+			break
+	enregistrer_score(db, joueur.to_db_score())
+
+
+def replay():
+	choice = get_valid_choice("Voulez-vous rejouer ?\n1. Oui\n2. Non\nEntrez votre choix: ",
+                           ["1. Oui", "2. Non"], error_message_choice)
+	return choice == 1
+
+
+def clear_console():
+    # 'nt' correspond à Windows, 'posix' correspond à Linux et macOS
+    os.system('cls' if os.name == 'nt' else 'clear')
+
+
+MENU = [
+	"Lancer Jeu",
+	"Afficher LeaderBoard",
+	"Quitter"
+]
+
+
+def error_message_choice():
+	print("Choix invalide, veuillez choisir une option valide")
+
+
+def create_menu_message():
+	message = "Entrez votre choix: "
+	return message
+
+
+def get_valid_choice(message, options, error_message):
+	clear_console()
+	from InquirerPy import inquirer
+	choice = inquirer.select(
+		message=message,
+		choices=options,
+	).execute()
+	return options.index(choice) + 1
+
+
+def is_valid(choice, options):
+
+	if not choice.isdigit():
+		return False
+
+	choice = int(choice)
+
+	if choice < 1 or choice > len(options):
+		return False
+
+	return True
+
+
+def get_menu_choice():
+	message = create_menu_message()
+	choice = get_valid_choice(message, MENU, error_message_choice)
+	return choice
+
+
+client = pymongo.MongoClient(os.getenv("MONGO_URL"))
+
+
+def connect_db():
+	db = client["jeu_video_python"]
+	return db
+
+
+def main():
+	db = connect_db()
+	while True:
+		choice = get_menu_choice()
+		lancer_processus(choice, db)
+
+
+def close_db():
+	client.close()
+
+
+def lancer_processus(choice, db):
+	if choice == 1:
+		lancer_jeu(db)
+	elif choice == 2:
+		afficher_leaderboard(db)
+	elif choice == 3:
+		close_db()
+		print("Fermeture du programme")
+		exit()
+	else:
+		print("Choix invalide")
+
+
+# 		2 : Afficher LeaderBoard (DB)
+# 			Recuperer les scores
+# 			Trier les scores
+# 			Recuperer les 3 plus grands scores [-3:-1]
+# 			Afficher les scores
+# 				pour score dans scores
+# 					Afficher score
+
+
+def get_sorted_scores(list_scores):
+	scores = sorted(list_scores, key=lambda x: x["manche"], reverse=True)
+	return scores
+
+
+def afficher_scores(scores):
+	for score in scores:
+		print(f"{score['pseudo']} : {score['manche']}")
+	sleep(3)
+
+
+def get_top_scores(list_scores):
+	scores = get_sorted_scores(list_scores)
+	return scores[:TOP_SCORES_COUNT]
+
+
+def get_score_db(db):
+	return list(db.scores.find())
+
+
+def afficher_leaderboard(db):
+	scores_db = get_score_db(db)
+	scores = get_top_scores(scores_db)
+	afficher_scores(scores)
+
+
+def afficher_leaderboard_joueur(db, player):
+	scores_db = get_score_db(db)
+	scores_db.append(player)
+	scores = get_top_scores(scores_db)
+	afficher_scores(scores)
+
+
+main()
