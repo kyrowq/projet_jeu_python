@@ -52,12 +52,18 @@
 
 #Système de sauvegarde
 
-#   Sauvegarder l'état du jeu dans un fichier:
-#       Ecrire les informations du perso (nom, HP, ATK, DEF, inventaire) et la vague actuelle dans un fichier texte
+#   Sauvegarder l'état du jeu dans un fichier à chaque vague gagnée:
+#       Ecrire les informations de chaque personnage (nom, HP, ATK, DEF, inventaire) et la vague actuelle dans un fichier texte
 
 
 #Système de chargement
 
-#   Charger l'état du jeu depuis un fichier:
-#       Lire les informations du perso (nom, HP, ATK, DEF, inventaire) et la vague actuelle
-#       Etablir l'état du jeu en fonction des informations lues
+#   Ajout de l'option "Charger une partie" dans le menu principal
+#   Si le fichier de sauvegarde n'existe pas:
+#       Afficher un message d'erreur et revenir au menu
+#   Sinon:
+#       Charger l'état du jeu depuis un fichier:
+#           Lire les informations de chaque personnage (nom, HP, ATK, DEF, inventaire) et la vague actuelle
+#           Recréer le joueur (nom, vague actuelle, inventaire)
+#           Recréer les personnages (nom, HP, ATK, DEF, inventaire)
+#           Reprendre le combat à la vague sauvegardée
