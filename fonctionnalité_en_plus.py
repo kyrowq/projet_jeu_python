@@ -4,12 +4,6 @@
 #   Un dictionnaire: nom rareté -> proba 
 
 
-#Items
-
-#   Définir les items
-#   Une liste de tuples: (nom, type, valeur, rareté)
-
-
 #Systeme de drop
 
 #   Créer l'inventaire vide du joueur
