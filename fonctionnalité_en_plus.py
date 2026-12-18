@@ -48,3 +48,16 @@
 #               Attaque: augmenter l'ATK du peronnage
 #               Défense: augmenter la DEF du personnage
 #           Retirer l'item de l'inventaire
+
+
+#Système de sauvegarde
+
+#   Sauvegarder l'état du jeu dans un fichier:
+#       Ecrire les informations du perso (nom, HP, ATK, DEF, inventaire) et la vague actuelle dans un fichier texte
+
+
+#Système de chargement
+
+#   Charger l'état du jeu depuis un fichier:
+#       Lire les informations du perso (nom, HP, ATK, DEF, inventaire) et la vague actuelle
+#       Etablir l'état du jeu en fonction des informations lues

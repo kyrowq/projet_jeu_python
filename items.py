@@ -6,4 +6,3 @@
 #       Si le type est défense: augmenter la DEF du personnage
 #   Méthodes: afficher_info()
 #       Renvoyer le nom, la rareté et l'effet de l'item
-
